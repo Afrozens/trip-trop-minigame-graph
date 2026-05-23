@@ -1,0 +1,311 @@
+/* Retro / Pixel-Art / Console style for Trip-Trop Graph */
+
+@import url('https://fonts.googleapis.com/css2?family=VT323&display=swap');
+
+:root {
+  --retro-bg: #0f0f23;
+  --retro-panel: #1a1a2e;
+  --retro-border: #2d2d44;
+  --retro-text: #e0e0e0;
+  --retro-dim: #8888aa;
+  --retro-accent: #00ff88;
+  --retro-accent-dim: #008844;
+  --retro-danger: #ff4444;
+  --retro-warn: #ffaa00;
+  --retro-node: #5555aa;
+  --retro-node-active: #00ff88;
+  --retro-edge: #444466;
+  --retro-edge-active: #00ff88;
+  --retro-edge-used: #008844;
+
+  --font-pixel: 'VT323', monospace;
+  --font-mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+
+  font-family: var(--font-pixel);
+  font-size: 20px;
+  line-height: 1.3;
+  color: var(--retro-text);
+  background: var(--retro-bg);
+  text-rendering: optimizeSpeed;
+  -webkit-font-smoothing: none;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100svh;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  background: var(--retro-bg);
+}
+
+#root {
+  width: 100%;
+  max-width: 600px;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding: 16px;
+}
+
+/* ---- Layout ---- */
+.game-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 2px solid var(--retro-border);
+  margin-bottom: 16px;
+}
+
+.game-title {
+  font-size: 32px;
+  color: var(--retro-accent);
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  margin: 0;
+}
+
+.game-subtitle {
+  font-size: 18px;
+  color: var(--retro-dim);
+  margin: 4px 0 0;
+}
+
+/* ---- Level Menu ---- */
+.level-menu {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  gap: 12px;
+  padding: 8px 0;
+}
+
+.level-card {
+  background: var(--retro-panel);
+  border: 2px solid var(--retro-border);
+  padding: 16px 8px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.1s;
+  user-select: none;
+}
+
+.level-card:hover:not(.locked) {
+  border-color: var(--retro-accent);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 0 var(--retro-accent-dim);
+}
+
+.level-card:active:not(.locked) {
+  transform: translateY(0);
+  box-shadow: none;
+}
+
+.level-card.locked {
+  opacity: 0.4;
+  cursor: not-allowed;
+  border-style: dashed;
+}
+
+.level-card.completed {
+  border-color: var(--retro-accent-dim);
+}
+
+.level-card.completed .level-number {
+  color: var(--retro-accent);
+}
+
+.level-number {
+  font-size: 28px;
+  font-weight: bold;
+  color: var(--retro-text);
+  margin-bottom: 4px;
+}
+
+.level-name {
+  font-size: 14px;
+  color: var(--retro-dim);
+}
+
+.level-status {
+  font-size: 12px;
+  margin-top: 6px;
+  color: var(--retro-accent-dim);
+}
+
+/* ---- Game Board ---- */
+.board-container {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  background: var(--retro-panel);
+  border: 2px solid var(--retro-border);
+  border-radius: 0;
+  overflow: hidden;
+}
+
+.board-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+}
+
+/* ---- Graph Elements ---- */
+.graph-node {
+  cursor: pointer;
+  transition: fill 0.1s;
+}
+
+.graph-node-circle {
+  fill: var(--retro-node);
+  stroke: var(--retro-border);
+  stroke-width: 2;
+}
+
+.graph-node.active .graph-node-circle {
+  fill: var(--retro-node-active);
+  stroke: var(--retro-text);
+}
+
+.graph-node.visited .graph-node-circle {
+  fill: var(--retro-accent-dim);
+}
+
+.graph-edge {
+  stroke: var(--retro-edge);
+  stroke-width: 3;
+  stroke-linecap: square;
+  pointer-events: none;
+}
+
+.graph-edge.used {
+  stroke: var(--retro-edge-used);
+  stroke-width: 4;
+}
+
+.active-path {
+  stroke: var(--retro-edge-active);
+  stroke-width: 5;
+  stroke-linecap: square;
+  fill: none;
+  pointer-events: none;
+  opacity: 0.9;
+}
+
+/* ---- HUD ---- */
+.game-hud {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 0;
+  gap: 8px;
+}
+
+.hud-info {
+  font-size: 18px;
+  color: var(--retro-dim);
+}
+
+.hud-info span {
+  color: var(--retro-accent);
+}
+
+.retro-button {
+  font-family: var(--font-pixel);
+  font-size: 18px;
+  padding: 8px 16px;
+  background: var(--retro-panel);
+  color: var(--retro-text);
+  border: 2px solid var(--retro-border);
+  cursor: pointer;
+  text-transform: uppercase;
+  transition: all 0.1s;
+}
+
+.retro-button:hover {
+  border-color: var(--retro-accent);
+  color: var(--retro-accent);
+}
+
+.retro-button:active {
+  transform: translateY(2px);
+}
+
+.retro-button.primary {
+  background: var(--retro-accent-dim);
+  color: var(--retro-bg);
+  border-color: var(--retro-accent);
+}
+
+.retro-button.primary:hover {
+  background: var(--retro-accent);
+}
+
+/* ---- Victory / Failure overlays ---- */
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: rgba(15, 15, 35, 0.85);
+  z-index: 10;
+  animation: fadeIn 0.2s ease-out;
+}
+
+.overlay-title {
+  font-size: 40px;
+  margin-bottom: 8px;
+  text-transform: uppercase;
+  letter-spacing: 3px;
+}
+
+.overlay-message {
+  font-size: 20px;
+  color: var(--retro-dim);
+  margin-bottom: 24px;
+}
+
+.overlay.victory .overlay-title {
+  color: var(--retro-accent);
+}
+
+.overlay.failure .overlay-title {
+  color: var(--retro-danger);
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+/* ---- Instructions ---- */
+.instructions {
+  margin-top: 16px;
+  padding: 12px;
+  border: 1px dashed var(--retro-border);
+  color: var(--retro-dim);
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.instructions strong {
+  color: var(--retro-accent);
+}
+
+/* ---- Responsive ---- */
+@media (max-width: 480px) {
+  :root {
+    font-size: 18px;
+  }
+  .game-title {
+    font-size: 24px;
+  }
+  .overlay-title {
+    font-size: 28px;
+  }
+}
