@@ -11,9 +11,15 @@ export function LevelMenu({ levels, completedLevels, currentLevel, onSelectLevel
   return (
     <div>
       <div className="game-header" style={{ borderBottom: 'none', marginBottom: 8 }}>
-        <div>
-          <h1 className="game-title" style={{ margin: 0 }}>Trip-Trop</h1>
-          <p className="game-subtitle">Puzzle de un solo trazo</p>
+        <div style={{ width: '100%' }}>
+          <div style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <h1 className="game-title" style={{ margin: 0 }}>Trip-Trop</h1>
+            <img  src="/psm.png" alt="Trip-Trop Logo" style={{ width: 100, height: 72, marginLeft: 8 }} />
+          </div>
+          <div style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <p className="game-subtitle">Puzzle de un solo trazo (Teoria de Grafos)</p>
+            <p className="game-subtitle">Politecnico Santiago Mariño</p>
+          </div>
         </div>
       </div>
 
