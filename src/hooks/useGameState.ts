@@ -175,6 +175,11 @@ export function useGameState() {
     dispatch({ type: 'FAILURE' });
   }, []);
 
+  const resetProgress = useCallback(() => {
+    dispatch({ type: 'SELECT_LEVEL', levelId: 0 });
+    dispatch({ type: 'LOAD_PROGRESS', progress: { completedLevels: [], currentLevel: 0 } });
+  }, []);
+
   return {
     state,
     startPath,
@@ -184,5 +189,6 @@ export function useGameState() {
     selectLevel,
     clearFailure,
     triggerFailure,
+    resetProgress,
   };
 }

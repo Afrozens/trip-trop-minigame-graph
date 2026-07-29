@@ -16,6 +16,7 @@ function App() {
     resetLevel,
     selectLevel,
     triggerFailure,
+    resetProgress,
   } = useGameState();
 
   const currentLevel = levels[state.currentLevel];
@@ -50,7 +51,9 @@ function App() {
           levels={levels}
           completedLevels={state.completedLevels}
           currentLevel={state.currentLevel}
+          allCompleted={state.completedLevels.size === levels.length}
           onSelectLevel={handleSelectLevel}
+          onResetProgress={resetProgress}
         />
       )}
 
@@ -67,13 +70,12 @@ function App() {
             onBackToMenu={handleBackToMenu}
           />
           {state.isVictory && (
-            <div style={{ position: 'relative' }}>
               <VictoryModal
                 levelName={currentLevel.name}
+                isLastLevel={state.currentLevel === levels.length - 1}
                 onNext={handleNextLevel}
                 onMenu={handleBackToMenu}
               />
-            </div>
           )}
         </>
       )}

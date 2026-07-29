@@ -4,10 +4,12 @@ interface LevelMenuProps {
   levels: Level[];
   completedLevels: Set<number>;
   currentLevel: number;
+  allCompleted: boolean;
   onSelectLevel: (levelId: number) => void;
+  onResetProgress: () => void;
 }
 
-export function LevelMenu({ levels, completedLevels, currentLevel, onSelectLevel }: LevelMenuProps) {
+export function LevelMenu({ levels, completedLevels, currentLevel, allCompleted, onSelectLevel, onResetProgress }: LevelMenuProps) {
   return (
     <div>
       <div className="game-header" style={{ borderBottom: 'none', marginBottom: 8 }}>
@@ -50,6 +52,14 @@ export function LevelMenu({ levels, completedLevels, currentLevel, onSelectLevel
           );
         })}
       </div>
+
+      {allCompleted && (
+        <div style={{ textAlign: 'center', margin: '20px 0' }}>
+          <button className="retro-button primary" onClick={onResetProgress} style={{ fontSize: 22, padding: '12px 32px' }}>
+            Reiniciar niveles, prueba de nuevo
+          </button>
+        </div>
+      )}
 
       <div className="instructions">
         <strong>Como jugar:</strong><br />

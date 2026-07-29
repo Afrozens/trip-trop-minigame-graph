@@ -5,11 +5,11 @@ const VIEWBOX_SIZE = 400;
 
 export function generateLevels(): Level[] {
   const configs = [
-    { id: 0, name: 'Green Hill', gridW: 3, gridH: 2, extraEdges: 0 },
-    { id: 1, name: 'Cave Loop', gridW: 3, gridH: 3, extraEdges: 2 },
-    { id: 2, name: 'Forest Path', gridW: 4, gridH: 3, extraEdges: 4 },
-    { id: 3, name: 'Mountain Pass', gridW: 4, gridH: 4, extraEdges: 6 },
-    { id: 4, name: 'Dragon Lair', gridW: 5, gridH: 4, extraEdges: 10 },
+    { id: 0, name: 'Colina Verde', gridW: 3, gridH: 2, extraEdges: 0 },
+    { id: 1, name: 'Cueva Circular', gridW: 3, gridH: 3, extraEdges: 2 },
+    { id: 2, name: 'Sendero del Bosque', gridW: 4, gridH: 3, extraEdges: 4 },
+    { id: 3, name: 'Paso de Montaña', gridW: 4, gridH: 4, extraEdges: 6 },
+    { id: 4, name: 'Guarida del Dragón', gridW: 5, gridH: 4, extraEdges: 10 },
   ];
 
   return configs.map((cfg) => generateLevel(cfg));
@@ -28,28 +28,17 @@ function generateLevel(cfg: {
 
   do {
     nodes = generateGridNodes(cfg.gridW, cfg.gridH);
-    edges = generateEulerianEdges(nodes, cfg.gridW, cfg.gridH, cfg.extraEdges);
+    edges = generateEulerianGraph(nodes, cfg.gridW, cfg.gridH, cfg.extraEdges);
+
+    nodes = nodes.map((n) => ({
+      ...n,
+      x: clamp(n.x + (Math.random() - 0.5) * 25, 20, VIEWBOX_SIZE - 20),
+      y: clamp(n.y + (Math.random() - 0.5) * 25, 20, VIEWBOX_SIZE - 20),
+    }));
+
     attempts++;
   } while ((!hasEulerianTrail(edges, nodes) || !isConnected({ id: cfg.id, name: cfg.name, nodes, edges })) && attempts < 100);
 
-  // Aplicar jitter para look orgánico
-  nodes = nodes.map((n) => ({
-    ...n,
-    x: clamp(n.x + (Math.random() - 0.5) * 25, 20, VIEWBOX_SIZE - 20),
-    y: clamp(n.y + (Math.random() - 0.5) * 25, 20, VIEWBOX_SIZE - 20),
-  }));
-
-  // Verificar planaridad simple: eliminar aristas que se cruzan
-  edges = removeCrossingEdges(nodes, edges);
-
-  // Re-verificar euleriano después de eliminar cruces
-  if (!hasEulerianTrail(edges, nodes)) {
-    // Fallback: reconstruir con menos aristas extras
-    edges = generateEulerianEdges(nodes, cfg.gridW, cfg.gridH, Math.max(0, cfg.extraEdges - 2));
-    edges = removeCrossingEdges(nodes, edges);
-  }
-
-  // Remover nodos sueltos (sin aristas conectadas)
   const connectedNodeIds = new Set<string>();
   for (const e of edges) {
     connectedNodeIds.add(e.from);
@@ -84,17 +73,28 @@ function generateGridNodes(w: number, h: number): GraphNode[] {
 }
 
 /**
- * Genera aristas que formen un grafo euleriano.
- * Estrategia:
- * 1. Crear un camino aleatorio largo que visite muchas aristas
- * 2. Añadir ciclos locales para usar todas las aristas del camino
- * 3. Añadir aristas extras aleatorias que no creen más de 2 nodos impares
+ * Genera un grafo Euleriano determinístico usando:
+ * 1. Árbol de expansión (DFS) para conectar todos los nodos
+ * 2. Pareo de nodos de grado impar para lograr 0 o 2 impares
+ * 3. Aristas extras en pares que preservan la paridad Euleriana
  */
-function generateEulerianEdges(nodes: GraphNode[], w: number, h: number, extraEdges: number): GraphEdge[] {
+function generateEulerianGraph(nodes: GraphNode[], w: number, h: number, extraEdges: number): GraphEdge[] {
   const edges: GraphEdge[] = [];
   const added = new Set<string>();
   const adj = new Map<string, Set<string>>();
   for (const n of nodes) adj.set(n.id, new Set());
+
+  const edgeKey = (a: string, b: string) => [a, b].sort().join('-');
+
+  const tryAddEdge = (from: string, to: string): boolean => {
+    const key = edgeKey(from, to);
+    if (added.has(key)) return false;
+    added.add(key);
+    edges.push({ id: `e${edges.length}`, from, to });
+    adj.get(from)?.add(to);
+    adj.get(to)?.add(from);
+    return true;
+  };
 
   const getNeighbors = (nodeId: string): string[] => {
     const idx = parseInt(nodeId.slice(1));
@@ -108,125 +108,84 @@ function generateEulerianEdges(nodes: GraphNode[], w: number, h: number, extraEd
     return nbs;
   };
 
-  // 1. Random walk largo para crear un trail euleriano base
-  const startNode = nodes[0].id;
-  let current = startNode;
-  const path = [current];
-  const visitCount = new Map<string, number>();
-  for (const n of nodes) visitCount.set(n.id, 0);
+  const getDegree = (nodeId: string): number => adj.get(nodeId)?.size || 0;
 
-  let steps = 0;
-  const maxSteps = nodes.length * 3 + extraEdges * 2;
-  while (steps < maxSteps) {
-    const neighbors = getNeighbors(current).filter((n) => !adj.get(current)?.has(n));
-    if (neighbors.length === 0) break;
+  const isNearby = (a: string, b: string): boolean => {
+    const na = nodes.find((n) => n.id === a)!;
+    const nb = nodes.find((n) => n.id === b)!;
+    return Math.abs(na.x - nb.x) <= VIEWBOX_SIZE / w + 30
+        && Math.abs(na.y - nb.y) <= VIEWBOX_SIZE / h + 30;
+  };
 
-    // Preferir nodos menos visitados
-    neighbors.sort((a, b) => (visitCount.get(a) || 0) - (visitCount.get(b) || 0));
-    const next = neighbors[Math.floor(Math.random() * Math.min(3, neighbors.length))];
-
-    const edgeKey = [current, next].sort().join('-');
-    if (!added.has(edgeKey)) {
-      added.add(edgeKey);
-      edges.push({ id: `e${edges.length}`, from: current, to: next });
-      adj.get(current)?.add(next);
-      adj.get(next)?.add(current);
+  // 1. Árbol de expansión (DFS) para conectar todos los nodos
+  const visited = new Set<string>();
+  const dfs = (nodeId: string) => {
+    visited.add(nodeId);
+    const neighbors = getNeighbors(nodeId);
+    for (let i = neighbors.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [neighbors[i], neighbors[j]] = [neighbors[j], neighbors[i]];
     }
+    for (const nb of neighbors) {
+      if (!visited.has(nb)) {
+        tryAddEdge(nodeId, nb);
+        dfs(nb);
+      }
+    }
+  };
+  dfs(nodes[0].id);
 
-    visitCount.set(next, (visitCount.get(next) || 0) + 1);
-    current = next;
-    path.push(current);
-    steps++;
+  // 2. Parear nodos de grado impar hasta tener 0 o 2
+  let oddNodes = nodes.filter((n) => getDegree(n.id) % 2 !== 0).map((n) => n.id);
+  let pairAttempts = 0;
+  while (oddNodes.length > 2 && pairAttempts < 500) {
+    pairAttempts++;
+    const a = oddNodes[Math.floor(Math.random() * oddNodes.length)];
+    const b = oddNodes[Math.floor(Math.random() * oddNodes.length)];
+    if (a !== b && isNearby(a, b) && tryAddEdge(a, b)) {
+      oddNodes = nodes.filter((n) => getDegree(n.id) % 2 !== 0).map((n) => n.id);
+    }
   }
 
-  // 2. Añadir aristas extra manteniendo grados controlados
+  // 3. Aristas extras preservando Euleriano
   let extraAdded = 0;
-  let tries = 0;
-  while (extraAdded < extraEdges && tries < 500) {
-    tries++;
-    const a = nodes[Math.floor(Math.random() * nodes.length)];
-    const b = nodes[Math.floor(Math.random() * nodes.length)];
-    if (a.id === b.id) continue;
+  let extraAttempts = 0;
+  while (extraAdded < extraEdges && extraAttempts < 2000) {
+    extraAttempts++;
+    const currentOdd = nodes.filter((n) => getDegree(n.id) % 2 !== 0).map((n) => n.id);
+    const currentEven = nodes.filter((n) => getDegree(n.id) % 2 === 0).map((n) => n.id);
 
-    const edgeKey = [a.id, b.id].sort().join('-');
-    if (added.has(edgeKey)) continue;
+    if (currentOdd.length === 2) {
+      // Modo Eulerian trail: agregar arista odd-even (mantiene 2 impares)
+      const odd = currentOdd[Math.floor(Math.random() * currentOdd.length)];
+      const even = currentEven[Math.floor(Math.random() * currentEven.length)];
+      if (odd !== even && isNearby(odd, even) && tryAddEdge(odd, even)) {
+        extraAdded++;
+      }
+    } else if (currentOdd.length === 0) {
+      // Modo Eulerian circuit: agregar par even-even + odd-odd
+      const a = currentEven[Math.floor(Math.random() * currentEven.length)];
+      const b = currentEven[Math.floor(Math.random() * currentEven.length)];
+      if (a === b || !isNearby(a, b) || !tryAddEdge(a, b)) continue;
 
-    // Solo permitir conexiones entre nodos cercanos (para planaridad aproximada)
-    const dx = Math.abs(a.x - b.x);
-    const dy = Math.abs(a.y - b.y);
-    if (dx > VIEWBOX_SIZE / w + 30 || dy > VIEWBOX_SIZE / h + 30) continue;
-
-    added.add(edgeKey);
-    edges.push({ id: `e${edges.length}`, from: a.id, to: b.id });
-    adj.get(a.id)?.add(b.id);
-    adj.get(b.id)?.add(a.id);
-    extraAdded++;
+      const newOdd = nodes.filter((n) => getDegree(n.id) % 2 !== 0).map((n) => n.id);
+      if (newOdd.length === 2 && tryAddEdge(newOdd[0], newOdd[1])) {
+        extraAdded += 2;
+      } else {
+        const key = edgeKey(a, b);
+        added.delete(key);
+        edges.pop();
+        adj.get(a)?.delete(b);
+        adj.get(b)?.delete(a);
+      }
+    } else {
+      break;
+    }
   }
 
   return edges;
 }
 
-/**
- * Elimina aristas que se cruzan para mantener planaridad visual.
- * Conserva las aristas que formaron primero (base del trail).
- */
-function removeCrossingEdges(nodes: GraphNode[], edges: GraphEdge[]): GraphEdge[] {
-  const nodeMap = new Map(nodes.map((n) => [n.id, n]));
-  const keep: GraphEdge[] = [];
-
-  for (const edge of edges) {
-    const a = nodeMap.get(edge.from)!;
-    const b = nodeMap.get(edge.to)!;
-
-    let crosses = false;
-    for (const kept of keep) {
-      const c = nodeMap.get(kept.from)!;
-      const d = nodeMap.get(kept.to)!;
-      if (a.id === c.id || a.id === d.id || b.id === c.id || b.id === d.id) continue;
-      if (segmentsIntersect(a.x, a.y, b.x, b.y, c.x, c.y, d.x, d.y)) {
-        crosses = true;
-        break;
-      }
-    }
-
-    if (!crosses) {
-      keep.push(edge);
-    }
-  }
-
-  // Re-numerar IDs
-  return keep.map((e, i) => ({ ...e, id: `e${i}` }));
-}
-
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
-}
-
-function segmentsIntersect(
-  a1x: number, a1y: number, a2x: number, a2y: number,
-  b1x: number, b1y: number, b2x: number, b2y: number
-): boolean {
-  const orientation = (px: number, py: number, qx: number, qy: number, rx: number, ry: number): number => {
-    const val = (qy - py) * (rx - qx) - (qx - px) * (ry - qy);
-    if (val === 0) return 0;
-    return val > 0 ? 1 : 2;
-  };
-
-  const o1 = orientation(a1x, a1y, a2x, a2y, b1x, b1y);
-  const o2 = orientation(a1x, a1y, a2x, a2y, b2x, b2y);
-  const o3 = orientation(b1x, b1y, b2x, b2y, a1x, a1y);
-  const o4 = orientation(b1x, b1y, b2x, b2y, a2x, a2y);
-
-  if (o1 !== o2 && o3 !== o4) return true;
-
-  const onSeg = (px: number, py: number, qx: number, qy: number, rx: number, ry: number): boolean => {
-    return qx <= Math.max(px, rx) && qx >= Math.min(px, rx) && qy <= Math.max(py, ry) && qy >= Math.min(py, ry);
-  };
-
-  if (o1 === 0 && onSeg(a1x, a1y, b1x, b1y, a2x, a2y)) return true;
-  if (o2 === 0 && onSeg(a1x, a1y, b2x, b2y, a2x, a2y)) return true;
-  if (o3 === 0 && onSeg(b1x, b1y, a1x, a1y, b2x, b2y)) return true;
-  if (o4 === 0 && onSeg(b1x, b1y, a2x, a2y, b2x, b2y)) return true;
-
-  return false;
 }
