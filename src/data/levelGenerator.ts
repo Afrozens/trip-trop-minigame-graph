@@ -49,6 +49,14 @@ function generateLevel(cfg: {
     edges = removeCrossingEdges(nodes, edges);
   }
 
+  // Remover nodos sueltos (sin aristas conectadas)
+  const connectedNodeIds = new Set<string>();
+  for (const e of edges) {
+    connectedNodeIds.add(e.from);
+    connectedNodeIds.add(e.to);
+  }
+  nodes = nodes.filter((n) => connectedNodeIds.has(n.id));
+
   return {
     id: cfg.id,
     name: cfg.name,
